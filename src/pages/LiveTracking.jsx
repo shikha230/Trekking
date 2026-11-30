@@ -715,7 +715,387 @@
 // };
 
 // export default LiveTracking;
-// 
+// // 
+// import React, { useState, useEffect, useRef } from 'react';
+// import { MapContainer, TileLayer, Marker, Popup, Polygon, Circle, useMap } from 'react-leaflet';
+// import L from 'leaflet';
+// import { io } from 'socket.io-client';
+// import axios from 'axios';
+// import { useNavigate } from 'react-router-dom';
+// import { Radio, Activity, Truck as TruckIcon, Sparkles, X, ChevronLeft, ChevronRight, Search, History } from 'lucide-react';
+// import 'leaflet/dist/leaflet.css';
+
+// const API_BASE_URL = `${import.meta.env.VITE_API_URL}`;
+// const socket = io(API_BASE_URL);
+
+// // 🎨 Status & Color Mapping
+// const getTruckStatus = (truck) => {
+//   const speed = Number(truck.speed || 0);
+//   const state = (truck.current_state || '').toUpperCase();
+
+//   if (state.includes('UNLOAD') || state.includes('PLANT')) {
+//     return { label: 'UNLOADING', color: '#22C55E', bg: 'bg-green-600', ringColor: '#86EFAC', isUnloading: true };
+//   }
+//   if (state.includes('LOAD') || state.includes('MINE')) {
+//     return { label: 'LOADING', color: '#EAB308', bg: 'bg-yellow-500', ringColor: '#FEF08A', isUnloading: false };
+//   }
+//   if (speed > 2) {
+//     return { label: 'MOVING', color: '#3B82F6', bg: 'bg-blue-600', ringColor: '#93C5FD', isUnloading: false };
+//   } else {
+//     return { label: 'IDLE / STOPPED', color: '#EF4444', bg: 'bg-red-600', ringColor: '#FCA5A5', isUnloading: false };
+//   }
+// };
+
+// // 🚛 Clean & Minimal Truck Marker
+// const createTruckIcon = (truck) => {
+//   const status = getTruckStatus(truck);
+//   const name = truck.name || `Truck #${truck.traccar_id}`;
+
+//   return L.divIcon({
+//     className: 'custom-truck-marker',
+//     html: `
+//       <div style="position: relative; display: flex; flex-direction: column; align-items: center; pointer-events: none;">
+//         <div style="
+//           background: #0f172a;
+//           color: #ffffff;
+//           font-weight: 800;
+//           font-size: 9px;
+//           padding: 2px 8px;
+//           border-radius: 6px;
+//           border: 1.5px solid ${status.color};
+//           box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+//           white-space: nowrap;
+//           margin-bottom: 4px;
+//           font-family: sans-serif;
+//           display: flex;
+//           align-items: center;
+//           gap: 4px;
+//         ">
+//           <span style="width: 6px; height: 6px; background-color: ${status.color}; border-radius: 50%; display: inline-block;"></span>
+//           ${name}
+//         </div>
+//         <div style="
+//           background: ${status.color};
+//           width: 24px;
+//           height: 24px;
+//           border-radius: 50%;
+//           border: 2px solid #ffffff;
+//           box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+//           display: flex;
+//           align-items: center;
+//           justify-content: center;
+//         ">
+//           <div style="width: 8px; height: 8px; background-color: #ffffff; border-radius: 50%;"></div>
+//         </div>
+//       </div>
+//     `,
+//     iconSize: [100, 60],
+//     iconAnchor: [50, 45],
+//   });
+// };
+
+// const MapController = ({ selectedTruck, vehicles }) => {
+//   const map = useMap();
+
+//   useEffect(() => {
+//     if (selectedTruck && selectedTruck.latitude && selectedTruck.longitude) {
+//       map.setView([Number(selectedTruck.latitude), Number(selectedTruck.longitude)], 16, { animate: true });
+//     } else if (vehicles.length > 0 && !selectedTruck) {
+//       const validCoords = vehicles.filter(v => v.latitude && v.longitude).map(v => [Number(v.latitude), Number(v.longitude)]);
+//       if (validCoords.length > 0) {
+//         map.fitBounds(L.latLngBounds(validCoords), { padding: [50, 50], maxZoom: 14 });
+//       }
+//     }
+//   }, [selectedTruck, map]);
+
+//   return null;
+// };
+
+// const LiveTracking = () => {
+//   const navigate = useNavigate();
+//   const [vehicles, setVehicles] = useState([]);
+//   const [geofences, setGeofences] = useState([]);
+//   const [mapType, setMapType] = useState('satellite');
+//   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+//   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+//   const [searchQuery, setSearchQuery] = useState('');
+//   const [selectedTruck, setSelectedTruck] = useState(null);
+//   const markerRefs = useRef({});
+
+//   const fetchLiveVehicles = async () => {
+//     try {
+//       const res = await axios.get(`${API_BASE_URL}/api/vehicles/live`);
+//       setVehicles(res.data || []);
+//     } catch (err) {
+//       console.error('Error fetching live vehicles:', err);
+//     }
+//   };
+
+//   const fetchGeofences = async () => {
+//     try {
+//       const res = await axios.get(`${API_BASE_URL}/api/geofences`);
+//       setGeofences(res.data || []);
+//     } catch (err) {
+//       console.error('Error fetching geofences:', err);
+//     }
+//   };
+
+//   useEffect(() => {
+//     fetchLiveVehicles();
+//     fetchGeofences();
+
+//     socket.on('v-update', (data) => {
+//       setVehicles((prev) => {
+//         const exists = prev.find((v) => v.traccar_id === data.traccar_id);
+//         if (exists) {
+//           return prev.map((v) => (v.traccar_id === data.traccar_id ? { ...v, ...data } : v));
+//         }
+//         return [...prev, data];
+//       });
+//     });
+
+//     return () => socket.off('v-update');
+//   }, []);
+
+//   const unloadedTrucks = vehicles.filter(v => {
+//     const loadVal = Number(v.io9 || v.load || 0);
+//     const state = (v.current_state || '').toUpperCase();
+//     return loadVal < 1000 || state.includes('UNLOAD') || state.includes('PLANT');
+//   });
+
+//   const filteredVehicles = vehicles.filter(v => 
+//     (v.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+//     String(v.traccar_id).includes(searchQuery)
+//   );
+
+//   const defaultCenter = [22.348, 82.656];
+
+//   const handleTruckSelect = (truck) => {
+//     setSelectedTruck(truck);
+//     if (truck.traccar_id && markerRefs.current[truck.traccar_id]) {
+//       markerRefs.current[truck.traccar_id].openPopup();
+//     }
+//   };
+
+//   // 🚀 Redirect to /history-playback with Device ID
+//   const handleRedirectToReplay = (e, truck) => {
+//     e.stopPropagation();
+//     const deviceId = truck.traccar_id || truck.id;
+//     navigate(`/history-playback?deviceId=${deviceId}`);
+//   };
+
+//   return (
+//     <div className="relative w-full h-screen bg-slate-950 overflow-hidden font-sans select-none flex">
+      
+//       {/* Left Sidebar - Devices List */}
+//       <div className={`relative z-[1500] bg-slate-900/95 backdrop-blur-xl border-r border-slate-800 flex flex-col transition-all duration-300 ${isSidebarOpen ? 'w-72' : 'w-0 overflow-hidden'}`}>
+//         <div className="p-3.5 border-b border-slate-800 flex items-center justify-between">
+//           <div className="flex items-center gap-2">
+//             <div className="p-1.5 bg-blue-600/20 rounded-lg text-blue-400">
+//               <TruckIcon size={16} />
+//             </div>
+//             <div>
+//               <h3 className="text-xs font-black uppercase text-white">Devices List</h3>
+//               <p className="text-[10px] text-slate-400">{vehicles.length} Units Connected</p>
+//             </div>
+//           </div>
+//           <button onClick={() => setIsSidebarOpen(false)} className="p-1 text-slate-400 hover:text-white bg-slate-800 rounded-lg cursor-pointer">
+//             <ChevronLeft size={14} />
+//           </button>
+//         </div>
+
+//         {/* Search */}
+//         <div className="p-2.5 border-b border-slate-800/60">
+//           <div className="relative flex items-center">
+//             <Search size={13} className="absolute left-3 text-slate-400" />
+//             <input 
+//               type="text" 
+//               placeholder="Search Device..." 
+//               value={searchQuery}
+//               onChange={(e) => setSearchQuery(e.target.value)}
+//               className="w-full bg-slate-800/80 border border-slate-700/60 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-400 outline-none focus:border-blue-500"
+//             />
+//           </div>
+//         </div>
+
+//         {/* List items */}
+//         <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
+//           {filteredVehicles.map((truck) => {
+//             const status = getTruckStatus(truck);
+//             const isSelected = selectedTruck?.traccar_id === truck.traccar_id;
+
+//             return (
+//               <div
+//                 key={truck.traccar_id}
+//                 onClick={() => handleTruckSelect(truck)}
+//                 className={`p-2.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
+//                   isSelected ? 'bg-blue-600/20 border-blue-500/60' : 'bg-slate-800/40 hover:bg-slate-800 border-slate-700/40'
+//                 }`}
+//               >
+//                 <div className="flex items-center gap-2">
+//                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: status.color }}></span>
+//                   <div>
+//                     <h4 className="text-xs font-black text-white">{truck.name}</h4>
+//                     <p className="text-[10px] text-slate-400 font-mono">Speed: {Number(truck.speed || 0).toFixed(1)}</p>
+//                   </div>
+//                 </div>
+                
+//                 <div className="flex items-center gap-1.5">
+//                   <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase text-white ${status.bg}`}>
+//                     {status.label}
+//                   </span>
+                  
+//                   {/* Direct Replay Button */}
+//                   <button
+//                     onClick={(e) => handleRedirectToReplay(e, truck)}
+//                     title="Replay History"
+//                     className="p-1.5 bg-slate-700 hover:bg-blue-600 text-slate-200 hover:text-white rounded-lg transition-colors cursor-pointer"
+//                   >
+//                     <History size={12} />
+//                   </button>
+//                 </div>
+//               </div>
+//             );
+//           })}
+//         </div>
+//       </div>
+
+//       {/* Toggle button when closed */}
+//       {!isSidebarOpen && (
+//         <button onClick={() => setIsSidebarOpen(true)} className="absolute top-4 left-4 z-[1600] bg-slate-900/90 p-2.5 rounded-xl border border-slate-700 text-white shadow-lg cursor-pointer">
+//           <ChevronRight size={16} />
+//         </button>
+//       )}
+
+//       {/* Map Area */}
+//       <div className="flex-1 relative h-full">
+        
+//         {/* Top Floating Header */}
+//         <div className="absolute top-4 left-4 z-[1000] flex items-center gap-3 bg-slate-900/85 backdrop-blur-xl px-4 py-2.5 rounded-xl border border-slate-700/60 shadow-xl">
+//           <div className="p-2 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-lg text-white">
+//             <Activity size={16} />
+//           </div>
+//           <div>
+//             <h2 className="text-xs font-black uppercase text-white">Fleet Command Center</h2>
+//             <p className="text-[9px] font-bold text-emerald-400 flex items-center gap-1">
+//               <Radio size={10} className="animate-pulse" /> LIVE TELEMETRY ACTIVE
+//             </p>
+//           </div>
+//         </div>
+
+//         {/* Map Switcher */}
+//         <div className="absolute top-4 right-4 z-[1000] bg-slate-900/85 backdrop-blur-xl p-1 rounded-xl border border-slate-700/60 shadow-xl flex gap-1">
+//           <button onClick={() => setMapType('satellite')} className={`px-3 py-1.5 rounded-lg text-[10px] font-black cursor-pointer ${mapType === 'satellite' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'}`}>Satellite</button>
+//           <button onClick={() => setMapType('street')} className={`px-3 py-1.5 rounded-lg text-[10px] font-black cursor-pointer ${mapType === 'street' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white'}`}>Street</button>
+//         </div>
+
+//         {/* Unloaded Floating Button */}
+//         <div className="absolute bottom-4 right-4 z-[1000]">
+//           <button onClick={() => setIsDrawerOpen(true)} className="flex items-center gap-2 bg-gradient-to-r from-cyan-600 to-purple-600 text-white px-4 py-2.5 rounded-xl shadow-xl border border-cyan-400/40 font-black text-xs cursor-pointer">
+//             <TruckIcon size={16} />
+//             <span>Unloaded / Unloading</span>
+//             <span className="bg-white text-slate-900 px-2 py-0.5 rounded-full text-[9px] font-black">{unloadedTrucks.length}</span>
+//           </button>
+//         </div>
+
+//         {/* Unloaded Drawer */}
+//         {isDrawerOpen && (
+//           <div className="absolute top-0 right-0 w-72 h-full bg-slate-900/95 backdrop-blur-xl z-[2000] border-l border-slate-800 shadow-2xl flex flex-col p-4">
+//             <div className="flex items-center justify-between border-b border-slate-800 pb-2.5 mb-3">
+//               <h3 className="text-xs font-black uppercase text-white">Unloaded Fleet ({unloadedTrucks.length})</h3>
+//               <button onClick={() => setIsDrawerOpen(false)} className="p-1 text-slate-400 hover:text-white bg-slate-800 rounded-lg cursor-pointer"><X size={14} /></button>
+//             </div>
+//             <div className="flex-1 overflow-y-auto space-y-2">
+//               {unloadedTrucks.map((truck) => (
+//                 <div key={truck.traccar_id} onClick={() => handleTruckSelect(truck)} className="bg-slate-800/60 p-2.5 rounded-xl border border-slate-700/50 cursor-pointer">
+//                   <div className="flex justify-between text-xs font-black text-white">
+//                     <span>{truck.name}</span>
+//                     <span className="text-cyan-400 font-mono">IO9: {truck.io9 || 0}</span>
+//                   </div>
+//                 </div>
+//               ))}
+//             </div>
+//           </div>
+//         )}
+
+//         {/* Map */}
+//         <MapContainer center={defaultCenter} zoom={13} zoomControl={false} className="w-full h-full z-0">
+//           <TileLayer url={mapType === 'satellite' ? "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"} />
+//           <MapController selectedTruck={selectedTruck} vehicles={vehicles} />
+
+//           {/* Clean Geofences */}
+//           {geofences.map((gf) => {
+//             const isUnloading = (gf.type || gf.category || '').toLowerCase() === 'unloading';
+//             const color = isUnloading ? '#22C55E' : '#EAB308';
+//             if (gf.coordinates && Array.isArray(gf.coordinates)) {
+//               return <Polygon key={gf.id || gf.name} positions={gf.coordinates} pathOptions={{ color, fillColor: color, fillOpacity: 0.15, weight: 2, dashArray: '5, 5' }} />;
+//             }
+//             if (gf.latitude && gf.longitude && gf.radius) {
+//               return <Circle key={gf.id || gf.name} center={[Number(gf.latitude), Number(gf.longitude)]} radius={Number(gf.radius)} pathOptions={{ color, fillColor: color, fillOpacity: 0.15, weight: 2, dashArray: '5, 5' }} />;
+//             }
+//             return null;
+//           })}
+
+//           {/* Markers */}
+//           {vehicles.map((truck) => {
+//             if (!truck.latitude || !truck.longitude) return null;
+//             return (
+//               <Marker
+//                 key={truck.traccar_id}
+//                 position={[Number(truck.latitude), Number(truck.longitude)]}
+//                 icon={createTruckIcon(truck)}
+//                 ref={(el) => { if (el) markerRefs.current[truck.traccar_id] = el; }}
+//                 eventHandlers={{ click: () => setSelectedTruck(truck) }}
+//               >
+//                 <Popup className="custom-popup">
+//                   <div className="p-3 min-w-[220px] bg-slate-950 text-white rounded-2xl shadow-xl border border-slate-800 space-y-2.5">
+//                     <div className="text-center pb-2 border-b border-slate-800">
+//                       <h3 className="font-black text-xs text-white">{truck.name}</h3>
+//                     </div>
+//                     <div className="space-y-1.5 text-[11px]">
+//                       <div className="flex justify-between"><span className="text-slate-400">Ignition:</span> <span className={truck.ignition ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>{truck.ignition ? 'ON' : 'OFF'}</span></div>
+//                       <div className="flex justify-between"><span className="text-slate-400">Load Status (IO6):</span> <span className="font-mono font-bold text-cyan-400">{truck.io6 || 'N/A'}</span></div>
+//                       <div className="flex justify-between"><span className="text-slate-400">Dala Pos (IO9):</span> <span className="font-mono font-bold text-blue-400">{truck.io9 || 'N/A'}</span></div>
+//                       <div className="flex justify-between"><span className="text-slate-400">Speed:</span> <span className="font-mono font-bold text-emerald-400">{Number(truck.speed || 0).toFixed(1)} km/h</span></div>
+//                     </div>
+
+//                     {/* Replay Redirect Button */}
+//                     <div className="pt-2 border-t border-slate-800">
+//                       <button
+//                         onClick={(e) => handleRedirectToReplay(e, truck)}
+//                         className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black text-[11px] py-2 rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md"
+//                       >
+//                         <History size={14} />
+//                         Replay History
+//                       </button>
+//                     </div>
+//                   </div>
+//                 </Popup>
+//               </Marker>
+//             );
+//           })}
+//         </MapContainer>
+
+//         {/* Legend */}
+//         <div className="absolute bottom-4 left-4 z-[1000] bg-slate-900/90 backdrop-blur-xl p-3.5 rounded-2xl border border-slate-800 shadow-xl text-[11px] space-y-2">
+//           <p className="font-black uppercase tracking-wider text-[9px] text-slate-400 border-b border-slate-800 pb-1.5 flex items-center gap-1">
+//             <Sparkles size={10} className="text-blue-400" /> Status Legend
+//           </p>
+//           <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#EAB308]"></span><span className="text-slate-200 font-bold">Loading</span></div>
+//           <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#22C55E]"></span><span className="text-slate-200 font-bold">Unloading</span></div>
+//           <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#3B82F6]"></span><span className="text-slate-200 font-bold">Moving</span></div>
+//           <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#EF4444]"></span><span className="text-slate-200 font-bold">Idle / Stopped</span></div>
+//         </div>
+
+//       </div>
+//     </div>
+//   );
+// };
+
+// export default LiveTracking;
+
+
+
 import React, { useState, useEffect, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polygon, Circle, useMap } from 'react-leaflet';
 import L from 'leaflet';
@@ -728,25 +1108,39 @@ import 'leaflet/dist/leaflet.css';
 const API_BASE_URL = `${import.meta.env.VITE_API_URL}`;
 const socket = io(API_BASE_URL);
 
+// Check if device is a stationary loading machine (starts with E or H)
+const isLoadingMachine = (truck) => {
+  const name = (truck.name || '').trim().toUpperCase();
+  return name.startsWith('E') || name.startsWith('H');
+};
+
 // 🎨 Status & Color Mapping
 const getTruckStatus = (truck) => {
+  // Loading machines (E / H): Display ONLY Ignition On / Off
+  if (isLoadingMachine(truck)) {
+    const ignitionOn = Boolean(truck.ignition);
+    return ignitionOn
+      ? { label: 'IGNITION ON', color: '#22C55E', bg: 'bg-green-600', ringColor: '#86EFAC', isUnloading: false, isMachine: true }
+      : { label: 'IGNITION OFF', color: '#EF4444', bg: 'bg-red-600', ringColor: '#FCA5A5', isUnloading: false, isMachine: true };
+  }
+
   const speed = Number(truck.speed || 0);
   const state = (truck.current_state || '').toUpperCase();
 
   if (state.includes('UNLOAD') || state.includes('PLANT')) {
-    return { label: 'UNLOADING', color: '#22C55E', bg: 'bg-green-600', ringColor: '#86EFAC', isUnloading: true };
+    return { label: 'UNLOADING', color: '#22C55E', bg: 'bg-green-600', ringColor: '#86EFAC', isUnloading: true, isMachine: false };
   }
   if (state.includes('LOAD') || state.includes('MINE')) {
-    return { label: 'LOADING', color: '#EAB308', bg: 'bg-yellow-500', ringColor: '#FEF08A', isUnloading: false };
+    return { label: 'LOADING', color: '#EAB308', bg: 'bg-yellow-500', ringColor: '#FEF08A', isUnloading: false, isMachine: false };
   }
   if (speed > 2) {
-    return { label: 'MOVING', color: '#3B82F6', bg: 'bg-blue-600', ringColor: '#93C5FD', isUnloading: false };
+    return { label: 'MOVING', color: '#3B82F6', bg: 'bg-blue-600', ringColor: '#93C5FD', isUnloading: false, isMachine: false };
   } else {
-    return { label: 'IDLE / STOPPED', color: '#EF4444', bg: 'bg-red-600', ringColor: '#FCA5A5', isUnloading: false };
+    return { label: 'IDLE / STOPPED', color: '#EF4444', bg: 'bg-red-600', ringColor: '#FCA5A5', isUnloading: false, isMachine: false };
   }
 };
 
-// 🚛 Clean & Minimal Truck Marker
+// 🚛 Clean & Minimal Truck / Machine Marker
 const createTruckIcon = (truck) => {
   const status = getTruckStatus(truck);
   const name = truck.name || `Truck #${truck.traccar_id}`;
@@ -857,7 +1251,9 @@ const LiveTracking = () => {
     return () => socket.off('v-update');
   }, []);
 
+  // Exclude E/H loading machines from unloaded trucks list
   const unloadedTrucks = vehicles.filter(v => {
+    if (isLoadingMachine(v)) return false;
     const loadVal = Number(v.io9 || v.load || 0);
     const state = (v.current_state || '').toUpperCase();
     return loadVal < 1000 || state.includes('UNLOAD') || state.includes('PLANT');
@@ -922,6 +1318,7 @@ const LiveTracking = () => {
         <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
           {filteredVehicles.map((truck) => {
             const status = getTruckStatus(truck);
+            const machine = isLoadingMachine(truck);
             const isSelected = selectedTruck?.traccar_id === truck.traccar_id;
 
             return (
@@ -936,7 +1333,13 @@ const LiveTracking = () => {
                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: status.color }}></span>
                   <div>
                     <h4 className="text-xs font-black text-white">{truck.name}</h4>
-                    <p className="text-[10px] text-slate-400 font-mono">Speed: {Number(truck.speed || 0).toFixed(1)}</p>
+                    {machine ? (
+                      <p className="text-[10px] text-slate-400 font-mono">
+                        Ignition: <span className={truck.ignition ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>{truck.ignition ? 'ON' : 'OFF'}</span>
+                      </p>
+                    ) : (
+                      <p className="text-[10px] text-slate-400 font-mono">Speed: {Number(truck.speed || 0).toFixed(1)}</p>
+                    )}
                   </div>
                 </div>
                 
@@ -1039,6 +1442,8 @@ const LiveTracking = () => {
           {/* Markers */}
           {vehicles.map((truck) => {
             if (!truck.latitude || !truck.longitude) return null;
+            const machine = isLoadingMachine(truck);
+
             return (
               <Marker
                 key={truck.traccar_id}
@@ -1052,12 +1457,24 @@ const LiveTracking = () => {
                     <div className="text-center pb-2 border-b border-slate-800">
                       <h3 className="font-black text-xs text-white">{truck.name}</h3>
                     </div>
-                    <div className="space-y-1.5 text-[11px]">
-                      <div className="flex justify-between"><span className="text-slate-400">Ignition:</span> <span className={truck.ignition ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>{truck.ignition ? 'ON' : 'OFF'}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-400">Load Status (IO6):</span> <span className="font-mono font-bold text-cyan-400">{truck.io6 || 'N/A'}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-400">Dala Pos (IO9):</span> <span className="font-mono font-bold text-blue-400">{truck.io9 || 'N/A'}</span></div>
-                      <div className="flex justify-between"><span className="text-slate-400">Speed:</span> <span className="font-mono font-bold text-emerald-400">{Number(truck.speed || 0).toFixed(1)} km/h</span></div>
-                    </div>
+
+                    {machine ? (
+                      <div className="space-y-1.5 text-[11px]">
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Ignition:</span>
+                          <span className={truck.ignition ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
+                            {truck.ignition ? 'ON' : 'OFF'}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5 text-[11px]">
+                        <div className="flex justify-between"><span className="text-slate-400">Ignition:</span> <span className={truck.ignition ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>{truck.ignition ? 'ON' : 'OFF'}</span></div>
+                        <div className="flex justify-between"><span className="text-slate-400">Load Status (IO6):</span> <span className="font-mono font-bold text-cyan-400">{truck.io6 || 'N/A'}</span></div>
+                        <div className="flex justify-between"><span className="text-slate-400">Dala Pos (IO9):</span> <span className="font-mono font-bold text-blue-400">{truck.io9 || 'N/A'}</span></div>
+                        <div className="flex justify-between"><span className="text-slate-400">Speed:</span> <span className="font-mono font-bold text-emerald-400">{Number(truck.speed || 0).toFixed(1)} km/h</span></div>
+                      </div>
+                    )}
 
                     {/* Replay Redirect Button */}
                     <div className="pt-2 border-t border-slate-800">
@@ -1082,9 +1499,9 @@ const LiveTracking = () => {
             <Sparkles size={10} className="text-blue-400" /> Status Legend
           </p>
           <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#EAB308]"></span><span className="text-slate-200 font-bold">Loading</span></div>
-          <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#22C55E]"></span><span className="text-slate-200 font-bold">Unloading</span></div>
+          <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#22C55E]"></span><span className="text-slate-200 font-bold">Unloading / Ignition On</span></div>
           <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#3B82F6]"></span><span className="text-slate-200 font-bold">Moving</span></div>
-          <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#EF4444]"></span><span className="text-slate-200 font-bold">Idle / Stopped</span></div>
+          <div className="flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-[#EF4444]"></span><span className="text-slate-200 font-bold">Idle / Stopped / Ignition Off</span></div>
         </div>
 
       </div>
