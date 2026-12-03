@@ -452,7 +452,7 @@ const Sidebar = ({ isOpen, onClose }) => {
 
           {isAdmin && (
             <a
-              href="http://traccar-uksd.srv1882256.hstgr.cloud:8082"
+              href="https://traccar-mhlp.srv2233182.hstgr.cloud/"
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center justify-between p-3.5 rounded-2xl font-bold text-sm text-slate-400 hover:bg-[#0A1931] hover:text-[#00A8E8] transition-all duration-300 group"
