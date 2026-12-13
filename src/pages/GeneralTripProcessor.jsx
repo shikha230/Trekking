@@ -2622,7 +2622,6 @@ const TRIP_DEFAULT_BOUNDARY_COORDS = [
 ];
 
 const TRIP_DISTANCE_SLABS = [
-  { label: '0 to 1 Km', min: 0, max: 1 },
   { label: '1 to 2 Km', min: 1, max: 2 },
   { label: '2 to 3 Km', min: 2, max: 3 },
   { label: '3 to 4 Km', min: 3, max: 4 },
