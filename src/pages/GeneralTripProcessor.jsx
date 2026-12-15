@@ -1032,8 +1032,7 @@ const GeneralTripProcessor = () => {
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-
-  const exportCompiledExcel = () => {
+const exportCompiledExcel = () => {
     if (!trips.length) return;
 
     const pStart = reportPeriod.startDate || (startDate ? startDate.replace('T', ' ') : '');
@@ -1041,8 +1040,6 @@ const GeneralTripProcessor = () => {
 
     const slabs = TRIP_DISTANCE_SLABS.map((s) => s.label);
     const dkTrips = trips.filter((t) => (t.category || tripGetCategory(t.vehicle)) === 'DK');
-    const tsTrips = trips.filter((t) => (t.category || tripGetCategory(t.vehicle)) === 'TS');
-    const dkAndTsTrips = [...dkTrips, ...tsTrips];
     const vtTrips = trips.filter((t) => (t.category || tripGetCategory(t.vehicle)) === 'VT');
 
     const selectedDeviceNames = isAllSelected
@@ -1050,12 +1047,13 @@ const GeneralTripProcessor = () => {
       : selectedDevicesList.map((d) => String(d.name || '').trim());
 
     const activeDK = selectedDeviceNames.filter((n) => tripGetCategory(n) === 'DK');
-    const activeTS = selectedDeviceNames.filter((n) => tripGetCategory(n) === 'TS');
     const activeVT = selectedDeviceNames.filter((n) => tripGetCategory(n) === 'VT');
 
     const allDeviceNames = devices.map((d) => String(d.name || '').trim());
     const activeExc = allDeviceNames.filter((n) => tripGetCategory(n) === 'EXC');
     const activeLoaders = allDeviceNames.filter((n) => tripGetCategory(n) === 'LOD');
+
+    const isOfflineUpload = rawRows.length > 0;
 
     const wb = XLSX.utils.book_new();
 
@@ -1068,17 +1066,17 @@ const GeneralTripProcessor = () => {
       (t) => t.vehicle,
       (t) => tripGetSlab(Number(t.leadKm) || 0),
       dkTrips,
-      'DK'
+      isOfflineUpload ? 'DK' : null
     );
     const aoaExc = buildMatrixAoa(
       'Excavator',
       pStart,
       pEnd,
-      [...activeExc, ...dkAndTsTrips.map((t) => t.machineName)],
+      [...activeExc, ...dkTrips.map((t) => t.machineName)],
       slabs,
       (t) => t.machineName,
       (t) => tripGetSlab(Number(t.leadKm) || 0),
-      dkAndTsTrips
+      dkTrips
     );
     const aoaVT = buildMatrixAoa(
       'Truck No',
@@ -1089,7 +1087,7 @@ const GeneralTripProcessor = () => {
       (t) => t.vehicle,
       (t) => tripGetSlab(Number(t.leadKm) || 0),
       vtTrips,
-      'VT'
+      isOfflineUpload ? 'VT' : null
     );
     const aoaLoader = buildMatrixAoa(
       'Loader',
@@ -1101,31 +1099,35 @@ const GeneralTripProcessor = () => {
       (t) => t.destination || 'Not Specified',
       vtTrips
     );
-    const aoaTS = buildMatrixAoa(
-      'Truck No',
-      pStart,
-      pEnd,
-      [...activeTS, ...tsTrips.map((t) => t.vehicle)],
-      slabs,
-      (t) => t.vehicle,
-      (t) => tripGetSlab(Number(t.leadKm) || 0),
-      tsTrips
-    );
 
     const applyWidths = (ws, count) => {
       ws['!cols'] = Array.from({ length: count }, (_, idx) => ({ wch: idx === 0 ? 18 : 16 }));
       return ws;
     };
 
-    XLSX.utils.book_append_sheet(wb, applyWidths(XLSX.utils.aoa_to_sheet(aoaDK), slabs.length + 1), 'For D and K');
-    XLSX.utils.book_append_sheet(wb, applyWidths(XLSX.utils.aoa_to_sheet(aoaExc), slabs.length + 1), 'Excavator Wise');
-    XLSX.utils.book_append_sheet(wb, applyWidths(XLSX.utils.aoa_to_sheet(aoaVT), slabs.length + 1), 'For V and T');
-    XLSX.utils.book_append_sheet(wb, applyWidths(XLSX.utils.aoa_to_sheet(aoaLoader), TRIP_DESTINATIONS.length + 1), 'Loader Wise');
-    XLSX.utils.book_append_sheet(wb, applyWidths(XLSX.utils.aoa_to_sheet(aoaTS), slabs.length + 1), 'For TS');
+    XLSX.utils.book_append_sheet(
+      wb,
+      applyWidths(XLSX.utils.aoa_to_sheet(aoaDK), slabs.length + 1),
+      'For D and K'
+    );
+    XLSX.utils.book_append_sheet(
+      wb,
+      applyWidths(XLSX.utils.aoa_to_sheet(aoaExc), slabs.length + 1),
+      'Excavator Wise'
+    );
+    XLSX.utils.book_append_sheet(
+      wb,
+      applyWidths(XLSX.utils.aoa_to_sheet(aoaVT), slabs.length + 1),
+      'For V and T'
+    );
+    XLSX.utils.book_append_sheet(
+      wb,
+      applyWidths(XLSX.utils.aoa_to_sheet(aoaLoader), TRIP_DESTINATIONS.length + 1),
+      'Loader Wise'
+    );
 
     XLSX.writeFile(wb, `Trip_Report_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
-
   const overallAvgLeadKm = useMemo(() => {
     if (!trips.length) return '0.00';
     const sum = trips.reduce((acc, t) => acc + (Number(t.pathDistM) || 0), 0);
