@@ -827,9 +827,10 @@ const GeneralTripProcessor = () => {
     startCountdown(selectedIds.length, startDate, endDate);
 
     try {
+     const cleanStart = startDate ? startDate.replace('T', ' ') : '';
+      const cleanEnd = endDate ? endDate.replace('T', ' ') : '';
       const formattedStart = startDate && startDate.length === 16 ? `${startDate}:00` : startDate;
-      const formattedEnd = endDate && endDate.length === 16 ? `${endDate}:00` : endDate;
-
+      const formattedEnd = cleanEnd.length === 16 ? `${cleanEnd}:00` : cleanEnd;
       setProgressText(
         isAllSelected
           ? `Processing trips for all ${devices.length} devices via /api/trips/process...`
