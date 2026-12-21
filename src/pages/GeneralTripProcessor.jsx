@@ -827,28 +827,28 @@ const GeneralTripProcessor = () => {
     startCountdown(selectedIds.length, startDate, endDate);
 
     try {
-     const cleanStart = startDate ? startDate.replace('T', ' ') : '';
-      const cleanEnd = endDate ? endDate.replace('T', ' ') : '';
-      const formattedStart = startDate && startDate.length === 16 ? `${startDate}:00` : startDate;
-      const formattedEnd = cleanEnd.length === 16 ? `${cleanEnd}:00` : cleanEnd;
-      setProgressText(
-        isAllSelected
-          ? `Processing trips for all ${devices.length} devices via /api/trips/process...`
-          : `Processing trips for ${selectedIds.length} selected truck(s) via /api/trips/process...`
-      );
+    
+    const cleanStart = startDate ? startDate.replace('T', ' ') : '';
+const cleanEnd = endDate ? endDate.replace('T', ' ') : '';
+const formattedStart = cleanStart.length === 16 ? `${cleanStart}:00` : cleanStart;
+const formattedEnd = cleanEnd.length === 16 ? `${cleanEnd}:00` : cleanEnd;
 
-      const response = await axios.post(
-        `${apiBaseUrl}/api/trips/process`,
-        {
-          deviceIds: isAllSelected ? 'all' : selectedIds,
-          startDate: formattedStart,
-          endDate: formattedEnd,
-          loadingLat: Number(config.loadingLat),
-          loadingLon: Number(config.loadingLon),
-          boundaryCoords: config.boundaryCoords,
-        },
-        { timeout: 300000 }
-      );
+const response = await axios.post(
+  `${apiBaseUrl}/api/trips/process`,
+  {
+    deviceIds: isAllSelected ? 'all' : selectedIds,
+    startDate: formattedStart,
+    endDate: formattedEnd,
+    loadingLat: Number(config.loadingLat),
+    loadingLon: Number(config.loadingLon),
+    boundaryCoords: config.boundaryCoords,
+    minDistanceMeters: 800,
+    minVDistanceMeters: 1000,
+    dedupeMinutes: 15,
+  },
+  { timeout: 300000 }
+);
+
 
       const data = response.data || {};
       if (!data.success) {
