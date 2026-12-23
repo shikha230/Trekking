@@ -638,17 +638,28 @@ const GeneralTripProcessor = () => {
   const dropdownRef = useRef(null);
   const timerIntervalRef = useRef(null);
 
-  useEffect(() => {
-    const fetchDevices = async () => {
-      try {
-        const res = await axios.get(`${apiBaseUrl}/api/vehicles/live`);
-        setDevices(res.data || []);
-      } catch (err) {
-        console.error('Error fetching devices:', err);
-      }
-    };
-    fetchDevices();
-  }, [apiBaseUrl]);
+ useEffect(() => {
+  const fetchDevices = async () => {
+    try {
+      const res = await axios.get(`${apiBaseUrl}/api/vehicles/live`);
+      const payload = res?.data;
+      const list = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.devices)
+          ? payload.devices
+          : Array.isArray(payload?.vehicles)
+            ? payload.vehicles
+            : Array.isArray(payload?.data)
+              ? payload.data
+              : [];
+      setDevices(list);
+    } catch (err) {
+      console.error('Error fetching devices:', err);
+      setDevices([]);
+    }
+  };
+  fetchDevices();
+}, [apiBaseUrl]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -750,17 +761,19 @@ const GeneralTripProcessor = () => {
     return '';
   };
 
-  const filteredDevices = devices.filter((d) => {
-    const q = searchTerm.toLowerCase();
-    return (
-      String(d.name || '').toLowerCase().includes(q) ||
-      String(d.imei || '').toLowerCase().includes(q)
-    );
-  });
+const safeDevices = Array.isArray(devices) ? devices : [];
 
-  const selectedDevicesList = devices.filter((d) =>
-    selectedIds.includes(String(d.traccar_id))
+const filteredDevices = safeDevices.filter((d) => {
+  const q = searchTerm.toLowerCase();
+  return (
+    String(d?.name || '').toLowerCase().includes(q) ||
+    String(d?.imei || '').toLowerCase().includes(q)
   );
+});
+
+const selectedDevicesList = safeDevices.filter((d) =>
+  selectedIds.includes(String(d?.traccar_id))
+);
 
   const handleKmlBoundaryUpload = (e) => {
     const file = e.target.files?.[0];
