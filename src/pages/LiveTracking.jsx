@@ -1216,23 +1216,35 @@ const LiveTracking = () => {
   const [selectedTruck, setSelectedTruck] = useState(null);
   const markerRefs = useRef({});
 
-  const fetchLiveVehicles = async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/api/vehicles/live`);
-      setVehicles(res.data || []);
-    } catch (err) {
-      console.error('Error fetching live vehicles:', err);
+  const toArray = (payload, keys = ['vehicles', 'devices', 'geofences', 'data']) => {
+  if (Array.isArray(payload)) return payload;
+  if (payload && typeof payload === 'object') {
+    for (const k of keys) {
+      if (Array.isArray(payload[k])) return payload[k];
     }
-  };
+  }
+  return [];
+};
 
-  const fetchGeofences = async () => {
-    try {
-      const res = await axios.get(`${API_BASE_URL}/api/geofences`);
-      setGeofences(res.data || []);
-    } catch (err) {
-      console.error('Error fetching geofences:', err);
-    }
-  };
+const fetchLiveVehicles = async () => {
+  try {
+    const res = await axios.get(`${API_BASE_URL}/api/vehicles/live`);
+    setVehicles(toArray(res?.data, ['vehicles', 'devices', 'data']));
+  } catch (err) {
+    console.error('Error fetching live vehicles:', err);
+    setVehicles([]);
+  }
+};
+
+const fetchGeofences = async () => {
+  try {
+    const res = await axios.get(`${API_BASE_URL}/api/geofences`);
+    setGeofences(toArray(res?.data, ['geofences', 'data']));
+  } catch (err) {
+    console.error('Error fetching geofences:', err);
+    setGeofences([]);
+  }
+};
 
   useEffect(() => {
     fetchLiveVehicles();
