@@ -2336,18 +2336,28 @@ const ReportExport = () => {
 
   const dropdownRef = useRef(null);
   const timerIntervalRef = useRef(null);
-
-  useEffect(() => {
-    const fetchDevices = async () => {
-      try {
-        const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/vehicles/live`);
-        setDevices(res.data || []);
-      } catch (err) {
-        console.error('Error fetching devices:', err);
-      }
-    };
-    fetchDevices();
-  }, []);
+useEffect(() => {
+  const fetchDevices = async () => {
+    try {
+      const res = await axios.get(`${import.meta.env.VITE_API_URL}/api/vehicles/live`);
+      const payload = res?.data;
+      const list = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.devices)
+          ? payload.devices
+          : Array.isArray(payload?.vehicles)
+            ? payload.vehicles
+            : Array.isArray(payload?.data)
+              ? payload.data
+              : [];
+      setDevices(list);
+    } catch (err) {
+      console.error('Error fetching devices:', err);
+      setDevices([]);
+    }
+  };
+  fetchDevices();
+}, []);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
